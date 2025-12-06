@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block content %}
+    <h1>Manage Orders</h1>
+    
+    {% if orders %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Food Item</th>
+                        <th>Quantity</th>
+                        <th>Total Price</th>
+                        <th>Status</th>
+                        <th>Payment Status</th>
+                        <th>Order Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                        <tr>
+                            <td>{{ order.id }}</td>
+                            <td>{{ order.customer_user.name }}</td>
+                            <td>{{ order.food_item.name }}</td>
+                            <td>{{ order.quantity }}</td>
+                            <td>${{ order.total_price }}</td>
+                            <td>{{ order.status.title() }}</td>
+                            <td>
+                                {% if order.payment %}
+                                    {{ order.payment.payment_status.title() if order.payment.payment_status else 'Unknown' }}
+                                    <script>console.log("Debug - Order {{ order.id }}: Payment Status: {{ order.payment.payment_status|default('None') }}");</script>
+                                {% else %}
+                                    No Payment
+                                    <script>console.log("Debug - Order {{ order.id }}: No Payment");</script>
+                                {% endif %}
+                            </td>
+                            <td>{{ order.order_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                {% if order.status == 'pending' %}
+                                    <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" style="display: inline;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="new_status" value="accepted">
+                                        <button type="submit" class="btn btn-sm btn-success" {% if order.payment and order.payment.payment_status == 'verified' %}disabled{% endif %}>Accept</button>
+                                    </form>
+                                    <script>console.log("Debug - Order {{ order.id }}: Pending Status Action");</script>
+                                {% elif order.status == 'accepted' %}
+                                    <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" style="display: inline;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="new_status" value="preparing">
+                                        <button type="submit" class="btn btn-sm btn-warning">Start Preparing</button>
+                                    </form>
+                                    <script>console.log("Debug - Order {{ order.id }}: Accepted Status Action");</script>
+                                {% elif order.status == 'preparing' %}
+                                    <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" style="display: inline;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="new_status" value="ready">
+                                        <button type="submit" class="btn btn-sm btn-info">Mark Ready</button>
+                                    </form>
+                                    <script>console.log("Debug - Order {{ order.id }}: Preparing Status Action");</script>
+                                {% elif order.status == 'ready' %}
+                                    <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" style="display: inline;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="new_status" value="delivered">
+                                        <button type="submit" class="btn btn-sm btn-primary">Mark Delivered</button>
+                                    </form>
+                                    <script>console.log("Debug - Order {{ order.id }}: Ready Status Action");</script>
+                                {% endif %}
+                                {% if order.status not in ['delivered', 'cancelled'] %}
+                                    <form method="POST" action="{{ url_for('admin.update_order_status', order_id=order.id) }}" style="display: inline;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="new_status" value="cancelled">
+                                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure?')">Cancel</button>
+                                    </form>
+                                    <script>console.log("Debug - Order {{ order.id }}: Cancel Option Available");</script>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% if order.payment and order.payment.payment_status == 'pending' and order.status == 'pending' %}
+                            <tr>
+                                <td colspan="9">
+                                    <form method="POST" action="{{ url_for('admin.verify_payment', payment_id=order.payment.id) }}" style="display: inline; margin-top: 5px;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-success rounded-pill" onclick="return confirm('Verify payment and accept this order?')">
+                                            <i class="fas fa-check"></i> Verify & Accept
+                                        </button>
+                                    </form>
+                                    <script>console.log("Debug - Order {{ order.id }}: Verify Button Displayed");</script>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <h4>No orders yet!</h4>
+            <p>Orders will appear here when customers place them.</p>
+            <script>console.log("Debug: No orders available");</script>
+        </div>
+    {% endif %}
+    
+    <a href="{{ url_for(current_user.role + '.dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+    <script>console.log("Debug: Rendered Manage Orders page");</script>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                {% if category == 'warning' %}
+                    <div style="position: fixed; top: 10px; right: 10px; z-index: 1000;">
+                        <form method="POST" action="{{ url_for('admin.undo_delete_order') }}" style="display: inline;" id="undoAlert">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-success">Undo</button>
+                        </form>
+                    </div>
+                    <script>console.log("Debug: Warning message displayed: {{ message }}");</script>
+                {% else %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <script>console.log("Debug: Message displayed: {{ message }}, Category: {{ category }}");</script>
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+{% endblock content %}
