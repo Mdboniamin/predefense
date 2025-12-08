@@ -9,7 +9,7 @@ from app.utils.decorators import restaurant_required
 from flask_login import login_required, current_user
 import os
 import secrets
-from PIL import Image
+from PIL import Image, ImageOps
 
 restaurant = Blueprint("restaurant", __name__)
 
@@ -22,10 +22,13 @@ def save_picture(form_picture):
     # Create uploads directory if it doesn't exist
     os.makedirs(os.path.dirname(picture_path), exist_ok=True)
     
-    output_size = (300, 300)
+    target_size = (600, 400)  # Force a consistent 3:2 aspect ratio for all uploads
     img = Image.open(form_picture)
-    img.thumbnail(output_size)
-    img.save(picture_path)
+    img = ImageOps.exif_transpose(img)  # Honor camera orientation metadata
+    img = ImageOps.fit(img, target_size, method=Image.LANCZOS)
+    if img.mode in ("RGBA", "P"):
+        img = img.convert("RGB")
+    img.save(picture_path, quality=90)
     
     return picture_fn
 
@@ -142,12 +145,23 @@ def verify_payment(payment_id):
         flash("You can only verify payments for your own orders.", "danger")
         return redirect(url_for("restaurant.manage_orders"))
     
+    order = payment.order
+    if isinstance(order, list):
+        order = order[0] if order else None
+    if not order:
+        order = Order.query.get(payment.order_id)
+    if not order:
+        flash("Order not found for this payment.", "danger")
+        return redirect(url_for("restaurant.manage_orders"))
+
     # Update payment and order status
     if payment.payment_status == 'pending':
+        # Ensure linkage between order and payment
+        if order.payment_id != payment.id:
+            order.payment = payment
+
         payment.payment_status = 'verified'
-        # Safely get the associated order
-        order = Order.query.get(payment.order_id)
-        if order and order.restaurant_id == current_user.id and order.status == 'pending':
+        if order.restaurant_id == current_user.id and order.status == 'pending':
             order.status = 'accepted'
         db.session.commit()
         flash(f"Payment for Order #{payment.order_id} has been verified and order accepted!", "success")
@@ -170,10 +184,21 @@ def update_payment_status(payment_id):
     new_status = request.form.get("new_status")
     valid_payment_statuses = ["verified", "failed"]
 
+    order = payment.order
+    if isinstance(order, list):
+        order = order[0] if order else None
+    if not order:
+        order = Order.query.get(payment.order_id)
+    if not order:
+        flash("Order not found for this payment.", "danger")
+        return redirect(url_for("restaurant.manage_orders"))
+
+    if order.payment_id != payment.id:
+        order.payment = payment
+
     if new_status in valid_payment_statuses:
         payment.payment_status = new_status
         if new_status == 'verified':
-            order = Order.query.get(payment.order_id)
             if order and order.restaurant_id == current_user.id and order.status == 'pending':
                 order.status = 'accepted'
         db.session.commit()

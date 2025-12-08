@@ -24,9 +24,9 @@
             <div class="col-lg-4 col-md-6 mb-4">
                 <div class="card food-item-card shadow-sm" style="border-radius: 15px; overflow: hidden; transition: transform 0.3s ease; border: 1px solid #dee2e6;">
                     {% if food_item.image_url %}
-                        <img class="card-img-top food-item-img" src="{{ url_for('static', filename='uploads/' + food_item.image_url) }}" alt="{{ food_item.name }}" style="height: 250px; object-fit: cover; border-bottom: 1px solid #dee2e6;">
+                        <img class="card-img-top food-item-img" src="{{ url_for('static', filename='uploads/' + food_item.image_url) }}" alt="{{ food_item.name }}" style="border-bottom: 1px solid #dee2e6;">
                     {% else %}
-                        <img class="card-img-top food-item-img" src="https://via.placeholder.com/300x250?text=No+Image" alt="{{ food_item.name }}" style="height: 250px; object-fit: cover; border-bottom: 1px solid #dee2e6;">
+                        <img class="card-img-top food-item-img" src="https://via.placeholder.com/600x400?text=No+Image" alt="{{ food_item.name }}" style="border-bottom: 1px solid #dee2e6;">
                     {% endif %}
                     <div class="card-body text-center p-4">
                         <h5 class="card-title" style="font-size: 1.3rem; font-weight: bold; color: #333; margin-bottom: 10px;">{{ food_item.name }}</h5>

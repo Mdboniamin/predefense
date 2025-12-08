@@ -84,8 +84,26 @@ a.article-title:hover {
 }
 
 .food-item-img {
-  height: 200px;
+  width: 100%;
+  height: 240px;
+  aspect-ratio: 3 / 2;
   object-fit: cover;
+  border-radius: 12px 12px 0 0;
+}
+
+.food-item-img-lg {
+  width: 100%;
+  max-width: 540px;
+  height: 360px;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+.food-detail-img-wrapper {
+  max-width: 540px;
+  margin: 0 auto 1.5rem;
 }
 
 .cart-item {
@@ -181,7 +199,12 @@ a.article-title:hover {
     }
 
     .food-item-img {
-        height: 150px;
+        height: 200px;
+    }
+
+    .food-item-img-lg {
+        height: 260px;
+        max-width: none;
     }
 }
 
@@ -327,7 +350,7 @@ body {
     }
 
     .food-item-card .card-img-top {
-        height: 250px;
+        height: 240px;
         object-fit: cover;
         transition: all 0.3s ease;
     }
@@ -1070,4 +1093,3 @@ body {
         gap: 15px;
     }
 }
-

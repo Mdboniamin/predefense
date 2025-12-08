@@ -102,11 +102,14 @@ def place_order():
         flash("Your cart is empty!", "warning")
         return redirect(url_for("customer.browse"))
     
-    bkash_transaction_id = request.form.get('bkash_transaction_id')
-    payment_phone_number = request.form.get('payment_phone_number')
+    bkash_transaction_id = (request.form.get('bkash_transaction_id') or "").strip()
+    payment_phone_number = (request.form.get('payment_phone_number') or "").strip()
     
     if not bkash_transaction_id or not payment_phone_number:
         flash("Please provide bKash transaction ID and phone number!", "danger")
+        return redirect(url_for("customer.checkout"))
+    if not payment_phone_number.isdigit() or not (10 <= len(payment_phone_number) <= 20):
+        flash("Please enter a valid phone number (digits only, 10-20 characters).", "danger")
         return redirect(url_for("customer.checkout"))
     
     # Check if transaction ID already exists for *any* order from this customer
@@ -171,9 +174,10 @@ def place_order():
                 payment_status='pending'
             )
             db.session.add(payment)
-            
-            # Link payment to order
-            order.payment_id = payment.id
+
+            # Ensure the payment gets an ID and link it to the order
+            db.session.flush()  # assign payment.id
+            order.payment = payment
         
         db.session.commit()
         

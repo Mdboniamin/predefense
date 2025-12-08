@@ -13,6 +13,12 @@ class Order(db.Model):
     payment_id = db.Column(db.Integer, db.ForeignKey('payments.id'), nullable=True)
     order_date = db.Column(db.DateTime, default=datetime.utcnow)
 
-    payment = db.relationship("Payment", backref="order", uselist=False, foreign_keys=[payment_id])
+    # One-to-one link to Payment; ensure backref on Payment is also scalar
+    payment = db.relationship(
+        "Payment",
+        backref=db.backref("order", uselist=False),
+        uselist=False,
+        foreign_keys=[payment_id],
+    )
     def __repr__(self):
         return f"Order(ID: {self.id}, Customer: {self.customer_id}, Status: {self.status})"

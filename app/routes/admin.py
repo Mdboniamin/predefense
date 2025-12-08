@@ -9,13 +9,24 @@ from app.models.payment import Payment
 from app.utils.decorators import admin_required
 import os
 import secrets
-from PIL import Image
+from PIL import Image, ImageOps
 from flask import current_app
 from app.utils.food_item_forms import FoodItemForm
 from app.utils.profile_forms import UpdateProfileForm
 from flask import jsonify
 
 admin = Blueprint("admin", __name__)
+
+def _get_order_for_payment(payment):
+    """Resolve the order for a payment regardless of backref shape."""
+    order_rel = payment.order
+    if isinstance(order_rel, list):
+        order_rel = order_rel[0] if order_rel else None
+    if order_rel:
+        return order_rel
+    if payment.order_id:
+        return Order.query.get(payment.order_id)
+    return None
 
 def save_picture(form_picture):
     random_hex = secrets.token_hex(8)
@@ -25,10 +36,13 @@ def save_picture(form_picture):
     
     os.makedirs(os.path.dirname(picture_path), exist_ok=True)
     
-    output_size = (300, 300)
+    target_size = (600, 400)  # Force a consistent 3:2 aspect ratio for all uploads
     img = Image.open(form_picture)
-    img.thumbnail(output_size)
-    img.save(picture_path)
+    img = ImageOps.exif_transpose(img)  # Honor camera orientation metadata
+    img = ImageOps.fit(img, target_size, method=Image.LANCZOS)
+    if img.mode in ("RGBA", "P"):
+        img = img.convert("RGB")
+    img.save(picture_path, quality=90)
     
     return picture_fn
 
@@ -172,13 +186,24 @@ def manage_payments():
 @admin_required
 def verify_payment(payment_id):
     payment = Payment.query.get_or_404(payment_id)
-    if payment.payment_status == "pending":
-        payment.payment_status = "verified"
-        payment.order.status = "accepted"
-        db.session.commit()
-        flash("Payment verified successfully!", "success")
-    else:
+    order = _get_order_for_payment(payment)
+
+    if not order:
+        flash("Order not found for this payment.", "danger")
+        return redirect(url_for("admin.manage_payments"))
+
+    if payment.payment_status != "pending":
         flash("Invalid payment status.", "danger")
+        return redirect(url_for("admin.manage_payments"))
+
+    # Ensure linkage between order and payment before updating status
+    if order.payment_id != payment.id:
+        order.payment = payment
+
+    payment.payment_status = "verified"
+    order.status = "accepted"
+    db.session.commit()
+    flash("Payment verified successfully!", "success")
     return redirect(url_for("admin.manage_payments"))
 
 @admin.route("/reject_payment/<int:payment_id>", methods=["POST"])
@@ -186,13 +211,23 @@ def verify_payment(payment_id):
 @admin_required
 def reject_payment(payment_id):
     payment = Payment.query.get_or_404(payment_id)
-    if payment.payment_status == "pending":
-        payment.payment_status = "failed"
-        payment.order.status = "cancelled"
-        db.session.commit()
-        flash("Payment rejected successfully!", "success")
-    else:
+    order = _get_order_for_payment(payment)
+
+    if not order:
+        flash("Order not found for this payment.", "danger")
+        return redirect(url_for("admin.manage_payments"))
+
+    if payment.payment_status != "pending":
         flash("Invalid payment status.", "danger")
+        return redirect(url_for("admin.manage_payments"))
+
+    if order.payment_id != payment.id:
+        order.payment = payment
+
+    payment.payment_status = "failed"
+    order.status = "cancelled"
+    db.session.commit()
+    flash("Payment rejected successfully!", "success")
     return redirect(url_for("admin.manage_payments"))
 
 @admin.route("/delete_user/<int:user_id>", methods=["POST"])

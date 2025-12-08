@@ -28,6 +28,7 @@
                                         <td>
                                             <a href="{{ url_for('restaurant.edit_food_item', food_item_id=food_item.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
                                             <form method="POST" action="{{ url_for('restaurant.delete_food_item', food_item_id=food_item.id) }}" style="display: inline;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure?')">Delete</button>
                                             </form>
                                         </td>
